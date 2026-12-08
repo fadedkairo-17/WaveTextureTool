@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=WaveTextureTool
+GenericName=Texture Pack Fixer
+Comment=Fix, combine and polish Minecraft texture packs
+Exec=wavetexturetool %F
+Icon=wavetexturetool
+Terminal=false
+Categories=Game;Utility;
+MimeType=application/zip;
+Keywords=minecraft;texture;resource;pack;
+StartupWMClass=WaveTextureTool.exe

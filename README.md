@@ -13,9 +13,59 @@
 
 ## Download
 
-Grab `WaveTextureTool.exe` from the [Releases](../../releases) page and run it. There's nothing to install. It runs on Windows 10 and 11.
+**Windows:** grab `WaveTextureTool.exe` from the [Releases](../../releases) page and run it. There's nothing to install. It runs on Windows 10 and 11.
+
+**Linux (Arch, Debian/Ubuntu, NixOS):** see [Linux](#linux) below.
 
 > Windows SmartScreen may warn you the first time because the app isn't code-signed. Click **More info**, then **Run anyway**.
+
+## Linux
+
+On Linux, WaveTextureTool runs on [Mono](https://www.mono-project.com/), so it's the same app with the same look.
+
+### Arch Linux (and Manjaro, EndeavourOS…)
+
+```sh
+curl -LO https://raw.githubusercontent.com/fadedkairo-17/WaveTextureTool/main/packaging/arch/PKGBUILD
+makepkg -si
+```
+
+### Debian / Ubuntu / Mint / Pop!_OS
+
+Download `wavetexturetool_*_all.deb` from [Releases](../../releases), then:
+
+```sh
+sudo apt install ./wavetexturetool_*_all.deb
+```
+
+### NixOS / Nix
+
+Try it without installing:
+
+```sh
+nix run github:fadedkairo-17/WaveTextureTool
+```
+
+To install it permanently, add it to your flake-based NixOS config:
+
+```nix
+# flake.nix inputs
+wavetexturetool.url = "github:fadedkairo-17/WaveTextureTool";
+
+# configuration.nix
+environment.systemPackages = [ inputs.wavetexturetool.packages.${pkgs.system}.default ];
+```
+
+### Any other distro
+
+Install Mono (it should include WinForms and `libgdiplus`), then:
+
+```sh
+git clone https://github.com/fadedkairo-17/WaveTextureTool && cd WaveTextureTool
+sudo ./linux/build.sh install
+```
+
+On Linux the app opens the native file picker if `zenity` (GNOME) or `kdialog` (KDE) is installed. On first launch it follows your desktop's dark/light setting.
 
 ## How to use
 

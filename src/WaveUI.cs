@@ -25,7 +25,7 @@ namespace WaveTextureTool
         {
             if (args.Length >= 2 && args[0] == "--make-icon") { Art.SaveIco(args[1]); return; }
             if (args.Length >= 3 && args[0] == "--cli") { Cli(args); return; }
-            try { SetProcessDPIAware(); } catch { }   // crisp text on scaled displays
+            if (!Platform.IsUnix) try { SetProcessDPIAware(); } catch { }   // crisp text on scaled displays
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             string shot = null;

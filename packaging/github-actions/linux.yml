@@ -1,0 +1,65 @@
+name: Linux packages
+
+# Builds the Debian package and a portable Linux tarball on GitHub's Linux machines,
+# runs a quick test, and attaches them to the GitHub release.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Mono
+        run: sudo apt-get update && sudo apt-get install -y mono-devel zip xvfb fonts-dejavu-core
+
+      - name: Build
+        run: sh linux/build.sh build
+
+      - name: Test the fixer engine on a broken pack
+        run: |
+          mkdir -p t/MyPack/assets/minecraft/textures/item
+          printf '{"pack":{"pack_format":34,"description":"test",},}' > t/MyPack/pack.mcmeta
+          (cd t && zip -qr ../test.zip MyPack)
+          mono build/WaveTextureTool.exe --cli auto log.txt test.zip
+          cat log.txt
+          grep -q 'Removed the extra wrapper folder' log.txt
+          grep -q 'Repaired broken JSON' log.txt
+
+      - name: Build .deb
+        run: VERSION="${GITHUB_REF_NAME#v}" sh packaging/debian/build-deb.sh || VERSION=1.1.1 sh packaging/debian/build-deb.sh
+
+      - name: Install the .deb (checks its dependencies resolve)
+        run: sudo apt-get install -y ./dist/*.deb && test -x /usr/bin/wavetexturetool
+
+      - name: Portable tarball
+        run: |
+          mkdir -p pkg/wavetexturetool
+          cp -r build/WaveTextureTool.exe assets linux src pkg/wavetexturetool/
+          tar -C pkg -czf dist/wavetexturetool-linux.tar.gz wavetexturetool
+
+      - name: Screenshot under a virtual display
+        continue-on-error: true
+        run: |
+          timeout 60 xvfb-run -a -s "-screen 0 1280x900x24" wavetexturetool --theme dark --screenshot "$PWD/linux-night.png"
+          timeout 60 xvfb-run -a -s "-screen 0 1280x900x24" wavetexturetool --theme light --screenshot "$PWD/linux-day.png"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-build
+          path: |
+            dist/*
+            linux-*.png
+            log.txt
+
+      - name: Attach to release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" dist/* --clobber

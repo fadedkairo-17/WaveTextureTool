@@ -31,6 +31,7 @@ namespace WaveTextureTool
             try
             {
                 if (File.Exists(SettingsFile)) Dark = File.ReadAllText(SettingsFile).Trim() == "dark";
+                else if (Platform.IsUnix) Dark = Platform.LinuxPrefersDark() ?? false;   // follow the desktop's theme the first time
                 else
                 {
                     // follow Windows' app theme the first time
@@ -66,6 +67,7 @@ namespace WaveTextureTool
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
         public static void ApplyTitleBar(Form f)
         {
+            if (Platform.IsUnix) return;   // the Linux window manager draws the title bar
             try { int v = Dark ? 1 : 0; DwmSetWindowAttribute(f.Handle, 20, ref v, 4); } catch { }
         }
     }
@@ -77,7 +79,7 @@ namespace WaveTextureTool
         public Action Run;
         public float Hover;
         public RectangleF Rect;
-        public Card(string glyph, string title, string desc, Color accent, Action run) { Glyph = glyph; Title = title; Desc = desc; Accent = accent; Run = run; }
+        public Card(string glyph, string title, string desc, Color accent, Action run) { Glyph = Platform.Glyph(glyph, title); Title = title; Desc = desc; Accent = accent; Run = run; }
     }
 
     class Ripple { public PointF At; public float Start; public Color Color; public Card Card; }
@@ -110,24 +112,24 @@ namespace WaveTextureTool
         class Drop { public PointF P, V; public float Born; public Color C; }
         readonly List<Drop> drops = new List<Drop>();
 
-        readonly Font fTitle = new Font("Segoe UI Semibold", 26f, FontStyle.Regular, GraphicsUnit.Pixel);
-        readonly Font fSub = new Font("Segoe UI", 14f, FontStyle.Regular, GraphicsUnit.Pixel);
-        readonly Font fLabel = new Font("Segoe UI Semibold", 11.5f, FontStyle.Regular, GraphicsUnit.Pixel);
-        readonly Font fCard = new Font("Segoe UI Semibold", 15f, FontStyle.Regular, GraphicsUnit.Pixel);
-        readonly Font fDesc = new Font("Segoe UI", 12.5f, FontStyle.Regular, GraphicsUnit.Pixel);
-        readonly Font fGlyph = new Font("Segoe UI Emoji", 17f, FontStyle.Regular, GraphicsUnit.Pixel);
-        readonly Font fFoot = new Font("Segoe UI", 13f, FontStyle.Regular, GraphicsUnit.Pixel);
-        readonly Font fFootB = new Font("Segoe UI Semibold", 13f, FontStyle.Regular, GraphicsUnit.Pixel);
-        readonly Font fLog = new Font("Segoe UI", 13f, FontStyle.Regular, GraphicsUnit.Pixel);
-        readonly Font fLogB = new Font("Segoe UI Semibold", 13.5f, FontStyle.Regular, GraphicsUnit.Pixel);
-        readonly Font fToastTitle = new Font("Segoe UI Semibold", 16f, FontStyle.Regular, GraphicsUnit.Pixel);
-        readonly Font fBig = new Font("Segoe UI Semibold", 30f, FontStyle.Regular, GraphicsUnit.Pixel);
+        readonly Font fTitle = Platform.UI(26f, true);
+        readonly Font fSub = Platform.UI(14f, false);
+        readonly Font fLabel = Platform.UI(11.5f, true);
+        readonly Font fCard = Platform.UI(15f, true);
+        readonly Font fDesc = Platform.UI(12.5f, false);
+        readonly Font fGlyph = Platform.Glyphs(17f);
+        readonly Font fFoot = Platform.UI(13f, false);
+        readonly Font fFootB = Platform.UI(13f, true);
+        readonly Font fLog = Platform.UI(13f, false);
+        readonly Font fLogB = Platform.UI(13.5f, true);
+        readonly Font fToastTitle = Platform.UI(16f, true);
+        readonly Font fBig = Platform.UI(30f, true);
 
         public MainForm(List<string> startFiles, string shot)
         {
             Theme.Load();
             Text = "WaveTextureTool";
-            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+            Icon = Platform.AppIcon() ?? Icon;
             using (var gg = CreateGraphics()) Theme.S = gg.DpiX / 96f;
             ClientSize = new Size((int)(1080 * Theme.S), (int)(800 * Theme.S));
             MinimumSize = new Size((int)(860 * Theme.S), (int)(760 * Theme.S));
@@ -207,8 +209,7 @@ namespace WaveTextureTool
         // ---------------------------------------------------------- tool runners
         static string[] PickZips(bool multi, string title)
         {
-            using (var d = new OpenFileDialog { Title = title, Filter = "Texture packs (*.zip)|*.zip|All files (*.*)|*.*", Multiselect = multi })
-                return d.ShowDialog() == DialogResult.OK ? d.FileNames : null;
+            return Platform.PickFiles(null, title, multi, false);
         }
 
         void RunEach(string title, string suffix, Action<Pack, Log> op)
@@ -312,8 +313,9 @@ namespace WaveTextureTool
             var files = PickZips(true, "Set Pack Icon: pick texture pack zip(s)");
             if (files == null) return;
             string img;
-            using (var d = new OpenFileDialog { Title = "Pick the image to use as the pack icon", Filter = "Images|*.png;*.jpg;*.jpeg;*.gif;*.bmp|All files|*.*" })
-            { if (d.ShowDialog(this) != DialogResult.OK) return; img = d.FileName; }
+            var picked = Platform.PickFiles(this, "Pick the image to use as the pack icon", false, true);
+            if (picked == null) return;
+            img = picked[0];
             RunPaths("Set Pack Icon", "_icon", files.ToList(), (p, l) => { Tools.Unwrap(p, l, true); Tools.SetIcon(p, l, img); });
         }
 
@@ -333,10 +335,10 @@ namespace WaveTextureTool
 
         void DoFolder()
         {
-            using (var d = new FolderBrowserDialog { Description = "Pick the unzipped texture pack folder" })
             {
-                if (d.ShowDialog(this) != DialogResult.OK) return;
-                RunPaths("Folder to Pack", "", new List<string> { d.SelectedPath }, Tools.AutoFix);
+                string folder = Platform.PickFolder(this, "Pick the unzipped texture pack folder");
+                if (folder == null) return;
+                RunPaths("Folder to Pack", "", new List<string> { folder }, Tools.AutoFix);
             }
         }
 
@@ -400,12 +402,12 @@ namespace WaveTextureTool
             {
                 if (toastClose.Contains(m)) toastShown = false;
                 else if (toastOpen.Width > 0 && toastOpen.Contains(m) && toastLog != null && toastLog.OutputPath != null)
-                    try { Process.Start("explorer.exe", "/select,\"" + toastLog.OutputPath + "\""); } catch { }
+                    Platform.ShowInFolder(toastLog.OutputPath);
                 return;
             }
             if (toastShown) { toastShown = false; pressed = null; return; }
             if (toggleRect.Contains(m)) { ToggleTheme(); return; }
-            if (linkRect.Contains(m)) { try { Process.Start(Program.AuthorUrl); } catch { } return; }
+            if (linkRect.Contains(m)) { Platform.OpenUrl(Program.AuthorUrl); return; }
             var c = pressed; pressed = null;
             if (c != null && c.Rect.Contains(m))
             {
@@ -427,7 +429,7 @@ namespace WaveTextureTool
         {
             base.OnDragDrop(e);
             dragOver = false;
-            var files = e.Data.GetData(DataFormats.FileDrop) as string[];
+            var files = Platform.DroppedPaths(e.Data);
             if (files != null && files.Length > 0) RunPaths("Auto-Fix", "_fixed", files.ToList(), Tools.AutoFix);
         }
 
@@ -999,9 +1001,9 @@ namespace WaveTextureTool
             {
                 Text = title, ClientSize = new Size(w, h), FormBorderStyle = FormBorderStyle.FixedDialog,
                 MaximizeBox = false, MinimizeBox = false, StartPosition = FormStartPosition.CenterParent,
-                BackColor = Bg, ForeColor = Fg, Font = new Font("Segoe UI", 10f), ShowInTaskbar = false
+                BackColor = Bg, ForeColor = Fg, Font = Platform.DialogFont(), ShowInTaskbar = false
             };
-            try { f.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+            var ic = Platform.AppIcon(); if (ic != null) f.Icon = ic;
             f.HandleCreated += (s, e) => Theme.ApplyTitleBar(f);
             return f;
         }

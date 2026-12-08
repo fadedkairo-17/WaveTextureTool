@@ -1,0 +1,25 @@
+# Maintainer: fadedkairo <https://github.com/fadedkairo-17>
+pkgname=wavetexturetool
+pkgver=1.1.1
+pkgrel=1
+pkgdesc="Fix, combine and polish Minecraft texture packs (animated day/night beach UI)"
+arch=('any')
+url="https://github.com/fadedkairo-17/WaveTextureTool"
+license=('custom')
+depends=('mono' 'libgdiplus' 'ttf-dejavu')
+makedepends=('mono')
+optdepends=('zenity: native file pickers (GNOME and others)'
+            'kdialog: native file pickers on KDE'
+            'xdg-utils: open links and the output folder')
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+    cd "WaveTextureTool-$pkgver"
+    sh linux/build.sh build
+}
+
+package() {
+    cd "WaveTextureTool-$pkgver"
+    PREFIX=/usr DESTDIR="$pkgdir" sh linux/build.sh install
+}

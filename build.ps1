@@ -6,7 +6,7 @@ $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 if (-not (Test-Path $csc)) { $csc = "$env:WINDIR\Microsoft.NET\Framework\v4.0.30319\csc.exe" }
 $refs = "/r:System.Windows.Forms.dll", "/r:System.Drawing.dll", "/r:System.IO.Compression.dll",
         "/r:System.IO.Compression.FileSystem.dll", "/r:System.Web.Extensions.dll", "/r:System.Core.dll"
-$src = "$here\src\PackEngine.cs", "$here\src\WaveUI.cs", "$here\src\WaveWindow.cs"
+$src = (Get-ChildItem "$here\src\*.cs").FullName
 $out = "$here\WaveTextureTool.exe"
 $ico = "$here\assets\WaveTextureTool.ico"
 

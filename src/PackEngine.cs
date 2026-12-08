@@ -49,7 +49,7 @@ namespace WaveTextureTool
             p.Source = path;
             if (Directory.Exists(path))
             {
-                string root = Path.GetFullPath(path).TrimEnd('\\', '/') + "\\";
+                string root = Path.GetFullPath(path).TrimEnd('\\', '/') + Path.DirectorySeparatorChar;
                 foreach (var f in Directory.GetFiles(root, "*", SearchOption.AllDirectories))
                     p.Files[f.Substring(root.Length).Replace('\\', '/')] = File.ReadAllBytes(f);
             }
